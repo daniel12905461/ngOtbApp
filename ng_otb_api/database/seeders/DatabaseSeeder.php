@@ -21,5 +21,14 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        // Seed domain data
+        $this->call([
+            \Database\Seeders\PersonaSeeder::class,
+            \Database\Seeders\AsistenciaConfiguracionSeeder::class,
+            \Database\Seeders\ReunionSeeder::class,
+            \Database\Seeders\AsistenciaSeeder::class,
+            \Database\Seeders\MultaSeeder::class,
+        ]);
     }
 }
