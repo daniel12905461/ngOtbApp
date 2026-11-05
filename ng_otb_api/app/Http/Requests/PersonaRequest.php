@@ -13,16 +13,20 @@ class PersonaRequest extends FormRequest
 
     public function rules(): array
     {
-        $personaId = $this->route('persona')?->id ?? null;
+        $personaId = $this->persona?->id;
 
         return [
-            'ci' => ['required','string','max:255','unique:personas,ci' . ($personaId ? ",{$personaId}" : '')],
-            'nombres' => ['required','string','max:255'],
-            'apellido_paterno' => ['required','string','max:255'],
-            'apellido_materno' => ['nullable','string','max:255'],
-            'telefono' => ['nullable','string','max:50'],
-            'direccion' => ['nullable','string','max:500'],
-            'estado' => ['sometimes','boolean'],
+            'nombres' => ['required', 'string', 'max:255'],
+            'apellido_paterno' => ['required', 'string', 'max:255'],
+            'apellido_materno' => ['nullable', 'string', 'max:255'],
+            'ci' => ['nullable', 'string', 'max:255', 'unique:personas,ci,' . $personaId],
+            'fecha_nacimiento' => ['nullable', 'date'],
+            'sexo' => ['nullable', 'string', 'max:255'],
+            'fotografia' => ['nullable', 'string', 'max:255'],
+            'celular' => ['nullable', 'string', 'max:255'],
+            'correo' => ['nullable', 'string', 'max:255'],
+            'direccion' => ['nullable', 'string', 'max:255'],
+            'barrio_zona' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

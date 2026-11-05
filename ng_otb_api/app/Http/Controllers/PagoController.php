@@ -3,15 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pago;
-use App\Models\Movimiento;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class PagoController extends Controller
 {
     public function index()
     {
-        return response()->json(Pago::with(['socio','multas'])->get());
+        return response()->json(Pago::with(['socio.persona', 'gestion', 'detalles'])->get());
     }
 
     public function store(Request $request)
@@ -19,60 +17,39 @@ class PagoController extends Controller
         $data = $request->validate([
             'socio_id' => 'required|exists:socios,id',
             'gestion_id' => 'required|exists:gestiones,id',
-            'monto' => 'required|numeric',
             'fecha' => 'required|date',
+            'monto_total' => 'required|numeric|min:0',
             'metodo_pago' => 'required|string',
-            'numero_comprobante' => 'nullable|string',
+            'numero_comprobante' => 'required|string|unique:pagos,numero_comprobante',
+            'estado' => 'nullable|string',
             'observacion' => 'nullable|string',
-            'multas' => 'nullable|array', // [{multa_id, monto}, ...]
         ]);
-
-        // Crear pago y movimientos atomically
-        $pago = null;
-        DB::transaction(function () use ($data, &$pago) {
-            $pago = Pago::create(collect($data)->only(['socio_id','gestion_id','monto','fecha','metodo_pago','numero_comprobante','observacion'])->toArray());
-
-            // Registrar relacion con multas si vienen
-            if (!empty($data['multas'])) {
-                foreach ($data['multas'] as $entry) {
-                    if (!empty($entry['multa_id']) && !empty($entry['monto'])) {
-                        $pago->multas()->attach($entry['multa_id'], ['monto' => $entry['monto']]);
-                    }
-                }
-            }
-
-            // Crear movimiento de ingreso asociado
-            Movimiento::create([
-                'gestion_id' => $pago->gestion_id,
-                'categoria_movimiento_id' => DB::table('categorias_movimiento')->where('tipo','INGRESO')->value('id'),
-                'socio_id' => $pago->socio_id,
-                'pago_id' => $pago->id,
-                'concepto' => 'Pago de socio ID ' . $pago->socio_id,
-                'monto' => $pago->monto,
-                'fecha' => $pago->fecha,
-            ]);
-        });
-
-        return response()->json($pago->load('multas'), 201);
+        $pago = Pago::create($data);
+        return response()->json($pago->load(['socio.persona', 'gestion', 'detalles']), 201);
     }
 
     public function show(Pago $pago)
     {
-        return response()->json($pago->load('multas'));
+        return response()->json($pago->load(['socio.persona', 'gestion', 'detalles.multa', 'detalles.cargoAgua']));
     }
 
     public function update(Request $request, Pago $pago)
     {
         $data = $request->validate([
-            'monto' => 'sometimes|numeric',
+            'socio_id' => 'sometimes|exists:socios,id',
+            'gestion_id' => 'sometimes|exists:gestiones,id',
             'fecha' => 'sometimes|date',
+            'monto_total' => 'sometimes|numeric|min:0',
             'metodo_pago' => 'sometimes|string',
-            'numero_comprobante' => 'nullable|string',
+            'numero_comprobante' => 'sometimes|string|unique:pagos,numero_comprobante,' . $pago->id,
+            'estado' => 'nullable|string',
             'observacion' => 'nullable|string',
+            'motivo_anulacion' => 'nullable|string',
+            'fecha_anulacion' => 'nullable|date',
+            'anulado_por' => 'nullable|exists:users,id',
         ]);
-
         $pago->update($data);
-        return response()->json($pago);
+        return response()->json($pago->load(['socio.persona', 'gestion', 'detalles']));
     }
 
     public function destroy(Pago $pago)

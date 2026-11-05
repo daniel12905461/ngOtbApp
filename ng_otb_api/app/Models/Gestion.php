@@ -24,9 +24,14 @@ class Gestion extends Model
         'estado' => 'boolean',
     ];
 
-    public function reuniones()
+    public function asignacionesCargo()
     {
-        return $this->hasMany(Reunion::class);
+        return $this->hasMany(AsignacionCargo::class);
+    }
+
+    public function actividades()
+    {
+        return $this->hasMany(Actividad::class);
     }
 
     public function multas()
@@ -39,8 +44,23 @@ class Gestion extends Model
         return $this->hasMany(Pago::class);
     }
 
-    public function movimientos()
+    public function lecturasAgua()
     {
-        return $this->hasMany(Movimiento::class);
+        return $this->hasMany(LecturaAgua::class);
+    }
+
+    public function cargosAgua()
+    {
+        return $this->hasMany(CargoAgua::class);
+    }
+
+    public function ingresos()
+    {
+        return $this->hasMany(Ingreso::class);
+    }
+
+    public function egresos()
+    {
+        return $this->hasMany(Egreso::class);
     }
 }

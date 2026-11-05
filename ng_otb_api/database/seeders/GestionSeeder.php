@@ -3,20 +3,24 @@
 namespace Database\Seeders;
 
 use App\Models\Gestion;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 class GestionSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     public function run(): void
     {
-        Gestion::create([
-            'nombre' => 'Gestión 2026',
-            'fecha_inicio' => '2026-01-01',
-            'fecha_fin' => '2026-12-31',
-            'estado' => true,
-        ]);
+        $anio = Carbon::now()->year;
+
+        $gestion = Gestion::updateOrCreate(
+            ['nombre' => "{$anio}"],
+            [
+                'fecha_inicio' => Carbon::create($anio, 1, 1)->toDateString(),
+                'fecha_fin' => Carbon::create($anio, 12, 31)->toDateString(),
+                'estado' => true,
+            ]
+        );
+
+        Gestion::where('id', '!=', $gestion->id)->update(['estado' => false]);
     }
 }

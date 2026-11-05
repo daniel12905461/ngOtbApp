@@ -14,16 +14,21 @@ class Pago extends Model
     protected $fillable = [
         'socio_id',
         'gestion_id',
-        'monto',
         'fecha',
+        'monto_total',
         'metodo_pago',
         'numero_comprobante',
+        'estado',
         'observacion',
+        'motivo_anulacion',
+        'fecha_anulacion',
+        'anulado_por',
     ];
 
     protected $casts = [
         'fecha' => 'date',
-        'monto' => 'decimal:2',
+        'fecha_anulacion' => 'date',
+        'monto_total' => 'decimal:2',
     ];
 
     public function socio()
@@ -36,13 +41,18 @@ class Pago extends Model
         return $this->belongsTo(Gestion::class);
     }
 
-    public function multas()
+    public function detalles()
     {
-        return $this->belongsToMany(Multa::class, 'pago_multas')->withPivot('monto')->withTimestamps();
+        return $this->hasMany(PagoDetalle::class);
     }
 
-    public function movimiento()
+    public function ingreso()
     {
-        return $this->hasOne(Movimiento::class);
+        return $this->hasOne(Ingreso::class);
+    }
+
+    public function anuladaPor()
+    {
+        return $this->belongsTo(User::class, 'anulado_por');
     }
 }

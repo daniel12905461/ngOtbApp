@@ -12,7 +12,7 @@ class Asistencia extends Model
     protected $table = 'asistencias';
 
     protected $fillable = [
-        'reunion_control_id',
+        'actividad_control_id',
         'socio_id',
         'estado',
         'fecha_hora',
@@ -27,16 +27,11 @@ class Asistencia extends Model
 
     public function control()
     {
-        return $this->belongsTo(ReunionControl::class, 'reunion_control_id');
+        return $this->belongsTo(ActividadControl::class, 'actividad_control_id');
     }
 
     public function socio()
     {
         return $this->belongsTo(Socio::class);
-    }
-
-    public function multa()
-    {
-        return $this->hasOne(Multa::class);
     }
 }

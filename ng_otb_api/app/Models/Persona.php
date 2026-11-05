@@ -12,21 +12,35 @@ class Persona extends Model
     protected $table = 'personas';
 
     protected $fillable = [
-        'ci',
         'nombres',
         'apellido_paterno',
         'apellido_materno',
-        'telefono',
+        'ci',
+        'fecha_nacimiento',
+        'sexo',
+        'fotografia',
+        'celular',
+        'correo',
         'direccion',
-        'estado',
+        'barrio_zona',
     ];
 
     protected $casts = [
-        'estado' => 'boolean',
+        'fecha_nacimiento' => 'date',
     ];
 
     public function socio()
     {
         return $this->hasOne(Socio::class);
+    }
+
+    public function user()
+    {
+        return $this->hasOne(User::class);
+    }
+
+    public function asignacionesCargo()
+    {
+        return $this->hasMany(AsignacionCargo::class);
     }
 }

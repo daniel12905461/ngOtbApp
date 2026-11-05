@@ -10,9 +10,11 @@ return new class extends Migration
     {
         Schema::create('socios', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('persona_id')->constrained('personas')->onDelete('cascade');
+            $table->foreignId('persona_id')->unique()->constrained('personas')->onDelete('cascade');
+            $table->string('numero_socio')->unique();
             $table->date('fecha_ingreso');
-            $table->date('fecha_salida')->nullable();
+            $table->date('fecha_baja')->nullable();
+            $table->text('motivo_baja')->nullable();
             $table->boolean('estado')->default(true);
             $table->timestamps();
         });

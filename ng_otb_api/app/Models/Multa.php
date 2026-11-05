@@ -13,17 +13,22 @@ class Multa extends Model
 
     protected $fillable = [
         'socio_id',
-        'asistencia_id',
+        'accion_id',
         'gestion_id',
-        'tipo',
+        'tipo_multa_id',
+        'actividad_id',
         'monto',
         'fecha',
         'estado',
         'observacion',
+        'motivo_anulacion',
+        'fecha_anulacion',
+        'anulada_por',
     ];
 
     protected $casts = [
         'fecha' => 'date',
+        'fecha_anulacion' => 'date',
         'monto' => 'decimal:2',
     ];
 
@@ -32,9 +37,9 @@ class Multa extends Model
         return $this->belongsTo(Socio::class);
     }
 
-    public function asistencia()
+    public function accionAgua()
     {
-        return $this->belongsTo(Asistencia::class);
+        return $this->belongsTo(AccionAgua::class, 'accion_id');
     }
 
     public function gestion()
@@ -42,8 +47,23 @@ class Multa extends Model
         return $this->belongsTo(Gestion::class);
     }
 
-    public function pagos()
+    public function tipoMulta()
     {
-        return $this->belongsToMany(Pago::class, 'pago_multas')->withPivot('monto')->withTimestamps();
+        return $this->belongsTo(TipoMulta::class);
+    }
+
+    public function actividad()
+    {
+        return $this->belongsTo(Actividad::class);
+    }
+
+    public function detalles()
+    {
+        return $this->hasMany(MultaDetalle::class);
+    }
+
+    public function anuladaPor()
+    {
+        return $this->belongsTo(User::class, 'anulada_por');
     }
 }

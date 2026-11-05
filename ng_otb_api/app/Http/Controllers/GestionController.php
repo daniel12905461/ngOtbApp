@@ -15,9 +15,9 @@ class GestionController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'nombre' => 'required|string',
+            'nombre' => 'required|string|max:255',
             'fecha_inicio' => 'required|date',
-            'fecha_fin' => 'required|date',
+            'fecha_fin' => 'required|date|after_or_equal:fecha_inicio',
             'estado' => 'sometimes|boolean',
         ]);
 
@@ -33,9 +33,9 @@ class GestionController extends Controller
     public function update(Request $request, Gestion $gestion)
     {
         $data = $request->validate([
-            'nombre' => 'sometimes|string',
+            'nombre' => 'sometimes|string|max:255',
             'fecha_inicio' => 'sometimes|date',
-            'fecha_fin' => 'sometimes|date',
+            'fecha_fin' => 'sometimes|date|after_or_equal:fecha_inicio',
             'estado' => 'sometimes|boolean',
         ]);
 

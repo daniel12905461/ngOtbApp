@@ -726,6 +726,8 @@ Cabecera del pago realizado por un socio. Puede mezclar conceptos.
 - Se permite pago parcial de una multa.
 - La anulación de un pago revierte las aplicaciones y recalcula el estado de las
   multas.
+- Al registrar un pago se genera automáticamente su ingreso (RN-004).
+- La anulación de un pago anula su ingreso asociado.
 
 **Operaciones**
 
@@ -733,10 +735,11 @@ Cabecera del pago realizado por un socio. Puede mezclar conceptos.
 2. Aplicar el pago a una o varias multas.
 3. Registrar pago de agua o cuota.
 4. Generar el número de comprobante.
-5. Anular pago con justificación.
-6. Consultar pagos por socio, gestión, fecha, método o estado.
-7. Consultar el comprobante de un pago.
-8. Ver el saldo pendiente del socio.
+5. Generar automáticamente el ingreso del pago.
+6. Anular pago con justificación (anula su ingreso).
+7. Consultar pagos por socio, gestión, fecha, método o estado.
+8. Consultar el comprobante de un pago.
+9. Ver el saldo pendiente del socio.
 
 ### 2.23 PagoDetalle — `pago_detalles`
 
@@ -886,24 +889,63 @@ Deuda generada por el consumo de agua de un periodo.
 5. Anular cargo con justificación y autorización.
 6. Recalcular el cargo si cambia la lectura.
 
-### 2.24 Ingreso — `ingresos`
+### 2.27 CategoriaIngreso — `categorias_ingreso`
 
-Registro de entradas de dinero a la caja de la OTB. Estos movimientos reflejan
-los ingresos reales que reciben la organización por conceptos de servicios,
-cuotas, pagos varios, donaciones u otros aportes autorizados.
+Catálogo de categorías para clasificar los ingresos de la OTB.
+
+| Campo | Tipo | Restricción |
+| --- | --- | --- |
+| id | BIGINT UNSIGNED | PK |
+| nombre | VARCHAR(255) | único |
+| descripcion | TEXT | opcional |
+| es_sistema | BOOLEAN | categoría usada por ingresos automáticos |
+| estado | BOOLEAN | activa/inactiva |
+| created_at / updated_at | TIMESTAMP | |
+
+**Catálogo inicial**
+
+| Categoría | ¿Sistema? |
+| --- | --- |
+| Pago de socio | Sí |
+| Donación | No |
+| Aporte extraordinario | No |
+| Otro ingreso | No |
+
+**Relaciones:** tiene muchos `Ingreso`.
+
+**Reglas**
+
+- El nombre de la categoría es único.
+- Las categorías de sistema no se pueden eliminar ni desactivar.
+- Los ingresos automáticos usan únicamente la categoría de sistema
+  "Pago de socio".
+- Los ingresos manuales pueden usar cualquier categoría activa.
+
+**Operaciones**
+
+1. Registrar categoría.
+2. Editar categoría.
+3. Activar/desactivar categoría.
+4. Listar categorías.
+
+### 2.28 Ingreso — `ingresos`
+
+Registro de las entradas de dinero a la caja de la OTB. Un ingreso puede
+originarse automáticamente desde un pago o registrarse manualmente.
 
 | Campo | Tipo | Restricción |
 | --- | --- | --- |
 | id | BIGINT UNSIGNED | PK |
 | gestion_id | BIGINT UNSIGNED | FK → gestiones |
+| categoria_ingreso_id | BIGINT UNSIGNED | FK → categorias_ingreso |
 | socio_id | BIGINT UNSIGNED | FK → socios, opcional |
-| pago_id | BIGINT UNSIGNED | FK → pagos, opcional |
-| categoria | VARCHAR(255) | obligatorio |
+| pago_id | BIGINT UNSIGNED | FK → pagos, opcional, único |
+| origen | VARCHAR(255) | automatico / manual |
 | concepto | VARCHAR(255) | obligatorio |
 | fecha | DATE | obligatorio |
 | monto | DECIMAL(10,2) | obligatorio |
-| metodo_pago | VARCHAR(255) | efectivo / QR / transferencia |
-| numero_comprobante | VARCHAR(255) | único |
+| metodo_pago | VARCHAR(255) | efectivo / QR |
+| numero_comprobante | VARCHAR(255) | único, generado por el sistema |
 | estado | VARCHAR(255) | registrado, anulado |
 | observacion | TEXT | opcional |
 | motivo_anulacion | TEXT | opcional |
@@ -911,47 +953,88 @@ cuotas, pagos varios, donaciones u otros aportes autorizados.
 | anulado_por | BIGINT UNSIGNED | FK → users, opcional |
 | created_at / updated_at | TIMESTAMP | |
 
-**Relaciones:** pertenece a `Gestion`; puede pertenecer opcionalmente a `Socio` y
-`Pago`.
+**Relaciones:** pertenece a `Gestion` y `CategoriaIngreso`; puede pertenecer
+opcionalmente a un `Socio` y a un `Pago`.
 
 **Reglas**
 
 - El monto debe ser mayor que cero.
-- El comprobante es obligatorio y único.
-- Los ingresos pueden originarse de un pago de socio, una cuota, donación o
-  concepto extraordinario.
-- Un ingreso no puede estar asociado a más de un pago o movimiento de la misma
-  cuenta de caja.
-- La anulación requiere justificación y autorización.
-- El registro debe quedar asociado a la gestión correspondiente.
+- El comprobante es obligatorio y único; lo genera el sistema.
+- Un pago genera exactamente un ingreso, de origen `automatico`, con la categoría
+  de sistema "Pago de socio".
+- El ingreso automático copia del pago el socio, el monto, el método de pago y el
+  número de comprobante.
+- El ingreso automático no se edita manualmente; solo se anula al anular su pago.
+- Un ingreso manual en estado `registrado` puede editarse.
+- Un ingreso anulado no se puede editar.
+- La anulación manual requiere justificación y autorización (RN-003).
+- Todo ingreso queda asociado a la gestión correspondiente.
 
 **Operaciones**
 
 1. Registrar ingreso manual.
-2. Registrar ingreso asociado a un pago o cuota.
-3. Editar un ingreso en estado `registrado`.
-4. Anular ingreso con motivo y autorización.
-5. Consultar ingresos por socio, fecha, categoría o gestión.
-6. Generar reportes de ingresos por período y concepto.
-7. Ver el saldo de caja y acumulado mensual.
+2. Generar automáticamente el ingreso al registrar un pago.
+3. Editar ingreso manual en estado `registrado`.
+4. Anular ingreso manual con justificación y autorización.
+5. Anular automáticamente el ingreso al anular su pago.
+6. Consultar ingresos por socio, pago, categoría, fecha, método o estado.
+7. Listar ingresos por gestión.
+8. Consultar el comprobante de un ingreso.
 
-### 2.25 Egreso — `egresos`
+### 2.29 CategoriaEgreso — `categorias_egreso`
 
-Registro de salidas de dinero de la caja de la OTB. Estos movimientos cubren
-pagos de servicios, nómina, mantenimiento, compras, pasivos y otros gastos
-autorizados.
+Catálogo de categorías para clasificar las salidas de dinero de la OTB.
+
+| Campo | Tipo | Restricción |
+| --- | --- | --- |
+| id | BIGINT UNSIGNED | PK |
+| nombre | VARCHAR(255) | único |
+| descripcion | TEXT | opcional |
+| estado | BOOLEAN | activa/inactiva |
+| created_at / updated_at | TIMESTAMP | |
+
+**Catálogo inicial**
+
+| Categoría |
+| --- |
+| Sueldo de directiva |
+| Mantenimiento |
+| Materiales |
+| Servicios básicos |
+| Actividades |
+| Otros |
+
+**Relaciones:** tiene muchos `Egreso`.
+
+**Reglas**
+
+- El nombre de la categoría es único.
+- Solo pueden usarse categorías activas al registrar un egreso.
+- Una categoría con egresos asociados no se elimina; se desactiva.
+
+**Operaciones**
+
+1. Registrar categoría.
+2. Editar categoría.
+3. Activar/desactivar categoría.
+4. Listar categorías.
+
+### 2.30 Egreso — `egresos`
+
+Registro de las salidas de dinero de la caja de la OTB. Corresponde a gastos,
+compras, servicios y otros pagos autorizados.
 
 | Campo | Tipo | Restricción |
 | --- | --- | --- |
 | id | BIGINT UNSIGNED | PK |
 | gestion_id | BIGINT UNSIGNED | FK → gestiones |
-| categoria | VARCHAR(255) | obligatorio |
+| categoria_egreso_id | BIGINT UNSIGNED | FK → categorias_egreso |
 | beneficiario | VARCHAR(255) | obligatorio |
 | concepto | VARCHAR(255) | obligatorio |
 | fecha | DATE | obligatorio |
 | monto | DECIMAL(10,2) | obligatorio |
-| metodo_pago | VARCHAR(255) | efectivo / QR / transferencia |
-| numero_comprobante | VARCHAR(255) | único |
+| metodo_pago | VARCHAR(255) | efectivo / QR |
+| numero_comprobante | VARCHAR(255) | único, generado por el sistema |
 | estado | VARCHAR(255) | registrado, anulado |
 | observacion | TEXT | opcional |
 | motivo_anulacion | TEXT | opcional |
@@ -959,27 +1042,30 @@ autorizados.
 | anulado_por | BIGINT UNSIGNED | FK → users, opcional |
 | created_at / updated_at | TIMESTAMP | |
 
-**Relaciones:** pertenece a `Gestion`; puede asociarse a un usuario responsable o
-beneficiario externo.
+**Relaciones:** pertenece a `Gestion` y `CategoriaEgreso`; puede pertenecer
+opcionalmente a un `User` (quien anula).
 
 **Reglas**
 
 - El monto debe ser mayor que cero.
-- El comprobante es obligatorio y único.
-- Los egresos requerirán soporte documental en caso de montos relevantes.
-- No puede registrarse un egreso sin un beneficiario y un concepto.
-- La anulación requiere justificación y autorización de un administrador.
-- La suma de egresos debe permitir evaluar el saldo disponible de la OTB.
+- El comprobante es obligatorio y único; lo genera el sistema.
+- No puede registrarse un egreso sin beneficiario y concepto.
+- Todo egreso es de origen manual.
+- Un egreso en estado `registrado` puede editarse.
+- Un egreso anulado no se puede editar.
+- La anulación requiere justificación y autorización (RN-003).
+- Todo egreso queda asociado a la gestión correspondiente.
+- El egreso descuenta de la caja; no puede dejar un saldo negativo sin
+  autorización de la política financiera.
 
 **Operaciones**
 
 1. Registrar egreso manual.
-2. Registrar pago de servicio, gasto operativo o compra.
-3. Editar un egreso en estado `registrado`.
-4. Anular egreso con justificación.
-5. Consultar egresos por categoría, fecha, beneficiario o gestión.
-6. Generar reportes de gastos por período.
-7. Revisar el flujo neto de caja mensual.
+2. Editar egreso en estado `registrado`.
+3. Anular egreso con justificación y autorización.
+4. Consultar egresos por categoría, fecha, beneficiario, método o estado.
+5. Listar egresos por gestión.
+6. Consultar el comprobante de un egreso.
 
 ## 3. Reglas de negocio
 
@@ -990,10 +1076,8 @@ beneficiario externo.
   motivos.
 - **RN-003** La anulación de una deuda requiere justificación y autorización de un
   administrador, y debe quedar registrada en el historial.
-- **RN-004** Los ingresos y egresos deben registrarse bajo la misma gestión
-  contable y reflejar el flujo real de caja del período.
-- **RN-005** Todo ingreso o egreso anulado debe conservar su comprobante original
-  y la justificación respectiva para auditoría.
+- **RN-004** Todo pago registrado genera exactamente un ingreso automático por su
+  monto total, y se anula únicamente al anular el pago que lo originó.
 
 ## 4. Validaciones de aplicación
 
@@ -1011,10 +1095,85 @@ beneficiario externo.
 - La suma de `pago_detalles` debe ser igual al `monto_total` del pago.
 - El monto aplicado a una multa no puede superar su saldo pendiente.
 - El monto aplicado a un cargo de agua no puede superar su saldo pendiente.
-- No puede existir dos `ingresos` o `egresos` con el mismo `numero_comprobante`.
-- El flujo neto del período debe coincidir con la diferencia entre ingresos y
-  egresos registrados.
-- Un egreso no puede dejar el saldo de caja en un valor negativo si la
-  operación no está autorizada por la política financiera.
+- Un pago genera un solo ingreso (`pago_id` único).
+- No pueden existir dos ingresos con el mismo `numero_comprobante`.
+- El monto del ingreso automático debe coincidir con el `monto_total` del pago.
+- Un ingreso automático solo se anula al anular su pago.
+- No pueden existir dos egresos con el mismo `numero_comprobante`.
+- Un egreso no puede dejar el saldo de caja en negativo sin autorización de la
+  política financiera.
 - Solo puede existir una lectura por medidor y periodo.
 - Una lectura genera un solo cargo de agua.
+
+## 5. Reportes
+
+Los reportes son consultas de solo lectura que consolidan la información de los
+módulos. No crean ni modifican registros.
+
+**Reglas generales**
+
+- Todo reporte se filtra por gestión; si no se indica, se usa la gestión activa.
+- Los montos se expresan con dos decimales en la moneda de la OTB.
+- Los reportes pueden exportarse a PDF y Excel.
+- Cada reporte respeta los permisos del rol del usuario (sección 2.8).
+- Los reportes de solo lectura no permiten editar ni anular registros.
+- El saldo de caja se calcula como la suma de ingresos `registrado` menos la suma
+  de egresos `registrado` (los anulados no afectan el saldo).
+- Los usuarios con rol Socio solo pueden consultar sus propios reportes.
+
+### 5.1 Reportes financieros
+
+| Reporte | Descripción | Filtros |
+| --- | --- | --- |
+| Ingresos por período | Lista de ingresos registrados con su categoría y origen | Gestión, fecha, categoría, método, origen, socio |
+| Egresos por período | Lista de egresos registrados con su categoría y beneficiario | Gestión, fecha, categoría, beneficiario, método |
+| Flujo de caja | Comparación mensual de ingresos y egresos con saldo del período | Gestión, rango de fechas |
+| Saldo de caja | Acumulado de ingresos menos egresos a la fecha de corte | Gestión, fecha de corte |
+| Movimientos anulados | Ingresos y egresos anulados con motivo, autorizante y fecha | Gestión, tipo, rango de fechas |
+| Ingresos por origen | Total de ingresos automáticos y manuales | Gestión, rango de fechas |
+
+### 5.2 Reportes de agua
+
+| Reporte | Descripción | Filtros |
+| --- | --- | --- |
+| Consumo por período | Consumo registrado por medidor y acción de agua | Gestión, periodo, acción, socio |
+| Cargos de agua emitidos | Cargos generados con su estado y monto | Gestión, periodo, estado, acción |
+| Cargos de agua vencidos | Cargos pendientes o parciales con fecha de vencimiento pasada | Gestión, fecha de corte |
+| Recaudación de agua | Pagos aplicados a cargos de agua | Gestión, periodo, socio |
+| Saldo de agua por socio | Deuda pendiente de agua por socio | Gestión, socio |
+| Historial de lecturas | Lecturas de un medidor con consumo y estado | Medidor, periodo, estado |
+
+### 5.3 Reportes de multas y pagos
+
+| Reporte | Descripción | Filtros |
+| --- | --- | --- |
+| Multas por período | Multas generadas agrupadas por tipo y estado | Gestión, rango de fechas, tipo, estado |
+| Multas pendientes por socio | Saldo pendiente de multas por socio | Gestión, socio |
+| Multas anuladas | Multas anuladas con motivo y autorizante | Gestión, rango de fechas |
+| Pagos por período | Pagos registrados con monto, método y comprobante | Gestión, rango de fechas, método, socio |
+| Detalle de pagos | Conceptos cubiertos por cada pago | Gestión, pago, socio |
+| Saldo pendiente del socio | Total adeudado por multas y cargos de agua | Gestión, socio |
+
+### 5.4 Reportes de socios y asistencia
+
+| Reporte | Descripción | Filtros |
+| --- | --- | --- |
+| Padrón de socios | Lista de socios con estado y datos de contacto | Gestión, estado, búsqueda por CI o nombre |
+| Estado de cuenta del socio | Multas, cargos de agua y pagos del socio | Gestión, socio |
+| Asistencia por actividad | Asistencias por control y estado | Gestión, actividad, control |
+| Asistencia por socio | Historial de asistencia de un socio | Gestión, socio, rango de fechas |
+| Atrasos e inasistencias | Registros que generaron multas automáticas | Gestión, actividad, tipo de multa |
+| Movimientos de acciones | Historial de titularidad y cambios de medidor | Gestión, acción, socio |
+
+### 5.5 Reporte consolidado de gestión
+
+Resumen de una gestión con los totales de socios activos, consumo y cargos de
+agua, multas generadas y anuladas, pagos registrados, ingresos, egresos y saldo
+de caja. Se filtra por gestión y muestra comparativos contra la gestión anterior.
+
+**Operaciones**
+
+1. Generar un reporte con los filtros indicados.
+2. Exportar el reporte a PDF o Excel.
+3. Consultar el saldo de caja y el estado de cuenta de un socio.
+4. Comparar totales entre gestiones.
